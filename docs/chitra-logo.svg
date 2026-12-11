@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="Chitra">
+  <title>Chitra</title>
+  <rect width="180" height="180" fill="#ffffff"/>
+  <g transform="rotate(-30 90 120)"><rect x="40" y="38" width="100" height="90" rx="6" fill="#fa2921"/></g>
+  <g transform="rotate(-19 90 120)"><rect x="40" y="38" width="100" height="90" rx="6" fill="#ed79b5"/></g>
+  <g transform="rotate(-8 90 120)"><rect x="40" y="38" width="100" height="90" rx="6" fill="#ffb400"/></g>
+  <g transform="rotate(5 90 120)">
+    <rect x="40" y="38" width="100" height="90" rx="6" fill="#ffffff" stroke="#e3e3e3" stroke-width="1.5"/>
+    <rect x="47" y="45" width="86" height="66" rx="2" fill="#1e83f7"/>
+    <circle cx="113" cy="63" r="10" fill="#ffb400"/>
+    <path d="M47 111 L73 80 L92 99 L105 87 L133 111 Z" fill="#18c249"/>
+  </g>
+</svg>

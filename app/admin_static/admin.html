@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Chitra admin</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/brand/icon-180.png">
+<link rel="stylesheet" href="/admin-assets/admin.css">
+<script src="/admin-assets/admin.js" defer></script>
+</head>
+<body data-view="__VIEW__">
+<header class="top">
+  <h1><img class="logo" src="/brand/chitra-logo.svg" alt="" width="32" height="32">Chitra admin</h1>
+  <button type="button" id="signout" class="ghost" hidden>Sign out</button>
+</header>
+<main>
+  <p id="banner" class="banner bad" role="alert" hidden></p>
+
+  <section id="view-signin" class="card narrow" hidden>
+    <h2>Sign in</h2>
+    <form id="signin-form" autocomplete="on">
+      <label for="si-user">Username</label>
+      <input id="si-user" name="username" autocomplete="username" value="admin" required>
+      <label for="si-pass">Password</label>
+      <input id="si-pass" name="password" type="password" autocomplete="current-password" required>
+      <p class="err" id="si-err" role="alert"></p>
+      <button type="submit" class="primary">Sign in</button>
+    </form>
+  </section>
+
+  <section id="view-password" class="card narrow" hidden>
+    <h2>Choose a new password</h2>
+    <p>For safety, set your own password before you continue.</p>
+    <form id="force-form">
+      <label for="fp-cur">Current password</label>
+      <input id="fp-cur" type="password" autocomplete="current-password" required>
+      <label for="fp-new">New password</label>
+      <input id="fp-new" type="password" autocomplete="new-password" required>
+      <label for="fp-new2">New password again</label>
+      <input id="fp-new2" type="password" autocomplete="new-password" required>
+      <p class="err" id="fp-err" role="alert"></p>
+      <button type="submit" class="primary">Save password</button>
+    </form>
+  </section>
+
+  <form id="view-admin" hidden novalidate>
+    <section class="card">
+      <h2>Album</h2>
+      <label for="f-album">Show photos from</label>
+      <select id="f-album" data-field="album"></select>
+      <p class="err" data-err="album"></p>
+      <div class="meta" data-meta="album"></div>
+    </section>
+
+    <section class="card">
+      <h2>People</h2>
+      <fieldset>
+        <legend>Who should appear</legend>
+        <label class="row"><input type="radio" name="who" value="all" id="who-all"> All people</label>
+        <label class="row"><input type="radio" name="who" value="some" id="who-some"> Only the people I pick</label>
+      </fieldset>
+      <div id="people-picker" hidden>
+        <p id="people-error" class="err"></p>
+        <label for="people-search">Search by name</label>
+        <input id="people-search" type="search" autocomplete="off">
+        <p id="people-count" class="hint-text" aria-live="polite"></p>
+        <ul id="people-list" class="people"></ul>
+        <fieldset id="mode-box">
+          <legend>When more than one person is picked</legend>
+          <label class="row"><input type="radio" name="mode" value="any" id="mode-any"> Any of them (photos with at least one)</label>
+          <label class="row"><input type="radio" name="mode" value="together" id="mode-together"> Together (photos with all of them)</label>
+        </fieldset>
+      </div>
+      <p class="err" data-err="people"></p>
+      <p class="err" data-err="people_mode"></p>
+      <div class="meta" data-meta="people"></div>
+      <div class="meta" data-meta="people_mode"></div>
+    </section>
+
+    <section class="card">
+      <h2>Date range</h2>
+      <p class="hint-text">Optional. Both days are included. Leave empty for no limit.</p>
+      <div class="pair">
+        <div><label for="f-from">From</label><input id="f-from" type="date" data-field="date_from"></div>
+        <div><label for="f-to">To</label><input id="f-to" type="date" data-field="date_to"></div>
+      </div>
+      <p class="err" data-err="date_from"></p>
+      <p class="err" data-err="date_to"></p>
+      <div class="meta" data-meta="date_from"></div>
+      <div class="meta" data-meta="date_to"></div>
+    </section>
+
+    <section class="card">
+      <h2>Slideshow</h2>
+      <label for="f-interval">Seconds per photo (5 to 600)</label>
+      <input id="f-interval" type="number" inputmode="numeric" min="5" max="600" step="1" data-field="interval_s">
+      <p class="err" data-err="interval_s"></p>
+      <div class="meta" data-meta="interval_s"></div>
+      <label class="row"><input type="checkbox" id="f-otd" data-field="on_this_day"> Show photos from this day in past years first</label>
+      <div class="meta" data-meta="on_this_day"></div>
+      <label class="row"><input type="checkbox" id="f-details" data-field="show_details"> Show the place and date</label>
+      <div class="meta" data-meta="show_details"></div>
+      <label class="row"><input type="checkbox" id="f-24h" data-field="clock_24h"> Use a 24-hour clock</label>
+      <div class="meta" data-meta="clock_24h"></div>
+    </section>
+
+    <section class="card">
+      <h2>Night</h2>
+      <label class="row"><input type="checkbox" id="f-night" data-field="night"> Dim the screen at night</label>
+      <div class="meta" data-meta="night"></div>
+      <div class="pair">
+        <div><label for="f-ns">From</label><input id="f-ns" type="time" data-field="night_start"></div>
+        <div><label for="f-ne">To</label><input id="f-ne" type="time" data-field="night_end"></div>
+      </div>
+      <p class="err" data-err="night"></p>
+      <p class="err" data-err="night_start"></p>
+      <p class="err" data-err="night_end"></p>
+      <div class="meta" data-meta="night_start"></div>
+      <div class="meta" data-meta="night_end"></div>
+    </section>
+
+    <section class="card">
+      <h2>Devices</h2>
+      <p class="hint-text">Only these devices can open the frame page, unless it is open to the whole network or the link below is used.</p>
+      <div id="this-device" class="row-wrap" hidden>
+        <span>This device: <code id="my-ip"></code></span>
+        <button type="button" id="add-me" class="ghost">Add this device</button>
+      </div>
+      <ul id="ip-list" class="ips"></ul>
+      <label for="ip-new">Add an address</label>
+      <div class="inline">
+        <input id="ip-new" autocomplete="off" inputmode="text" placeholder="192.168.1.20">
+        <button type="button" id="ip-add" class="ghost">Add</button>
+      </div>
+      <p class="err" id="ip-err"></p>
+      <p class="err" data-err="allow_list"></p>
+      <div class="meta" data-meta="allow_list"></div>
+      <label class="row"><input type="checkbox" id="f-open" data-field="open_mode"> Open to the whole network</label>
+      <p class="warn" id="open-warn" hidden>Anyone on your network can open the frame page while this is on. Turn it on only for a short time.</p>
+      <p class="err" data-err="open_mode"></p>
+      <div class="meta" data-meta="open_mode"></div>
+    </section>
+
+    <div class="savebar">
+      <button type="submit" id="save" class="primary">Save changes</button>
+      <span id="save-state" role="status" aria-live="polite"></span>
+    </div>
+    <p class="err" id="save-err" role="alert"></p>
+
+    <section class="card">
+      <h2>Frame link</h2>
+      <p id="token-note" class="hint-text"></p>
+      <p><code id="link-text" class="wrap"></code></p>
+      <div class="row-wrap">
+        <button type="button" id="token-show" class="ghost">Show link</button>
+        <button type="button" id="token-new" class="ghost">Make a new link</button>
+      </div>
+      <p class="err" id="token-err" role="alert"></p>
+    </section>
+
+    <section class="card">
+      <h2>Account</h2>
+      <h3>Change password</h3>
+      <label for="pw-cur">Current password</label>
+      <input id="pw-cur" type="password" autocomplete="current-password">
+      <label for="pw-new">New password</label>
+      <input id="pw-new" type="password" autocomplete="new-password">
+      <label for="pw-new2">New password again</label>
+      <input id="pw-new2" type="password" autocomplete="new-password">
+      <p class="err" id="pw-err" role="alert"></p>
+      <p class="ok" id="pw-ok" role="status"></p>
+      <div class="row-wrap">
+        <button type="button" id="pw-save" class="ghost">Change password</button>
+        <button type="button" id="signout2" class="ghost">Sign out</button>
+      </div>
+    </section>
+  </form>
+</main>
+</body>
+</html>

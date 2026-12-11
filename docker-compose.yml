@@ -1,0 +1,45 @@
+# Chitra: runs next to (not inside) your Immich and talks to it over the network.
+# 1. cp example.env .env, then fill in IMMICH_URL and IMMICH_API_KEY.
+# 2. ./deploy.sh   (or: docker compose up -d --build)
+# 3. Open http://<server-ip>:8781 and sign in. The first password is in: docker logs chitra
+#    (or FRAME_ADMIN_PASSWORD). Allow the iPad there, then open http://<server-ip>:8780 on it.
+#    The old link still works: docker exec chitra python -m app.cli link
+#
+# Edit only .env. Changing .env needs the container recreated (./deploy.sh), not just restarted.
+# A value saved in the settings page beats .env. All variables are listed in README.md.
+# The API key needs asset.read, asset.view, album.read and person.read.
+name: chitra
+
+services:
+  chitra:
+    container_name: chitra
+    image: chitra:${FRAME_VERSION:-latest}
+    build: .
+    restart: unless-stopped
+    environment:
+      IMMICH_URL: ${IMMICH_URL:?Set IMMICH_URL in .env}
+      IMMICH_API_KEY: ${IMMICH_API_KEY:?Set IMMICH_API_KEY in .env}
+      FRAME_ALBUM: ${FRAME_ALBUM:-Frame}
+      FRAME_INTERVAL_S: ${FRAME_INTERVAL_S:-10}
+      FRAME_ON_THIS_DAY: ${FRAME_ON_THIS_DAY:-true}
+      FRAME_SHOW_DETAILS: ${FRAME_SHOW_DETAILS:-true}
+      FRAME_CLOCK_24H: ${FRAME_CLOCK_24H:-false}
+      FRAME_NIGHT: ${FRAME_NIGHT:-true}
+      FRAME_NIGHT_START: ${FRAME_NIGHT_START:-22:00}
+      FRAME_NIGHT_END: ${FRAME_NIGHT_END:-06:00}
+      FRAME_TOKEN: ${FRAME_TOKEN:-}
+      FRAME_ADMIN: ${FRAME_ADMIN:-true}
+      FRAME_ADMIN_PASSWORD: ${FRAME_ADMIN_PASSWORD:-}
+      FRAME_ADMIN_SECURE_COOKIE: ${FRAME_ADMIN_SECURE_COOKIE:-false}
+      FRAME_LOG_LEVEL: ${FRAME_LOG_LEVEL:-log}
+      FRAME_LOG_FORMAT: ${FRAME_LOG_FORMAT:-console}
+      TZ: ${TZ:-UTC}  # set your own zone; the on-this-day date and the night hours follow this clock
+    ports:
+      # Do not edit the right side; change FRAME_PORT in .env instead.
+      - "${FRAME_PORT:-8780}:8780"
+      # The admin page, for trusted devices on your home network only. Do not edit the right side;
+      # change FRAME_ADMIN_PORT in .env instead. Do not expose it to the internet.
+      - "${FRAME_ADMIN_PORT:-8781}:8781"
+    volumes:
+      - ${FRAME_DATA_LOCATION:-./data}:/data  # settings.json, admin.json, frame-token (no photos); back it up with .env
+      - /etc/localtime:/etc/localtime:ro
