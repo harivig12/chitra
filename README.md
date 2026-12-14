@@ -86,6 +86,15 @@ For each setting: saved in the settings page, then `.env`, then the built-in def
 
 Only the display and photo choices can be saved in the page. `IMMICH_URL`, `IMMICH_API_KEY`, the ports, the token and the data folder stay in `.env`.
 
+## How photos are laid out
+
+- A photo is never cropped. You always see the whole photo.
+- When a photo does not fill the screen, the empty bands show a blurred, darker copy of the same photo.
+- On a sideways iPad, an upright photo is shown side by side with another upright photo.
+- When no other upright photo is ready, the upright photo is shown alone, whole, with blurred bands.
+- Previous and next move by whole slides, so a pair stays together.
+- An upright iPad flips the rule: an upright photo is shown alone, and two landscape photos are stacked one above the other.
+
 ## Tap zones on the iPad
 
 - Left third: previous photo.

@@ -1,0 +1,19 @@
+{
+  "slides": [
+    "00000000-0000-4000-8000-000000000011",
+    "00000000-0000-4000-8000-000000000010+00000000-0000-4000-8000-000000000009"
+  ],
+  "frame-768x1024-upright-alone": {
+    "scrollWidth": 768,
+    "innerWidth": 768,
+    "noHorizontalScroll": true,
+    "slide": "00000000-0000-4000-8000-000000000011"
+  },
+  "frame-768x1024-landscape-pair-stacked": {
+    "scrollWidth": 768,
+    "innerWidth": 768,
+    "noHorizontalScroll": true,
+    "slide": "00000000-0000-4000-8000-000000000010+00000000-0000-4000-8000-000000000009"
+  },
+  "notFound": []
+}

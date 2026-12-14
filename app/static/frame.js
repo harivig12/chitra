@@ -86,10 +86,13 @@
     if (token) { q += (q ? "&" : "") + "k=" + enc(token); }
     return path + (q ? "?" + q : "");
   }
-  function imgSrc(id) {
+  /* The screen size in device pixels; the server picks single or paired slides by its shape. */
+  function sizeQuery() {
     var ratio = window.devicePixelRatio || 1;
-    return url("/frame/img/" + enc(id), "w=" + FrameTime.side(window.innerWidth, ratio) + "&h=" + FrameTime.side(window.innerHeight, ratio));
+    return "w=" + FrameTime.side(window.innerWidth, ratio) + "&h=" + FrameTime.side(window.innerHeight, ratio);
   }
+  /* A pair's id is "<a>+<b>"; enc() sends the "+" as %2B so it is never read as a space. */
+  function imgSrc(id) { return url("/frame/img/" + enc(id), sizeQuery()); }
   function clearTimer() { if (timer) { clearTimeout(timer); timer = null; } }
   /* Every shown photo restarts the full interval; nothing runs while paused or at night. */
   function arm(ms) {
@@ -191,7 +194,7 @@
   function fetchAhead(done) {
     if (fetching) { if (done) { wantNext = true; } return; }
     fetching = true;
-    getJSON(url("/frame/next"), function (status, data) {
+    getJSON(url("/frame/next", sizeQuery()), function (status, data) {
       fetching = false;
       if (status !== 200 || !data || !data.id) { failed(status, data); return; }
       if (data.settings) { cfg = data.settings; }

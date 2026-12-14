@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from PIL import Image
 
-from app.frame import Frame, FrameError, caption, fit_size, resize_cover
+from app.frame import Frame, FrameError, caption, compose, fit_size
 from app.immich import ImmichError, Photo
 from app.settings import Effective
 
@@ -19,13 +19,10 @@ def test_fit_size_clamps_and_rounds_up_to_64():
     assert fit_size(99999) == 2048
 
 
-def test_resize_covers_the_screen_and_never_upscales():
-    big = Image.open(io.BytesIO(resize_cover(jpeg(4000, 3000), 1024, 768)))
-    assert big.size == (1024, 768)  # exact 4:3 cover
-    tall = Image.open(io.BytesIO(resize_cover(jpeg(3000, 4000), 1024, 768)))
-    assert tall.width == 1024 and tall.height >= 768  # portrait: width fits, the page crops the rest
-    small = Image.open(io.BytesIO(resize_cover(jpeg(400, 300), 1024, 768)))
-    assert small.size == (400, 300)
+def test_compose_is_always_the_screen_size():
+    # Replaces the old cover resize: every slide is exactly the screen, whatever the photo.
+    for w, h in ((4000, 3000), (3000, 4000), (400, 300)):
+        assert Image.open(io.BytesIO(compose([jpeg(w, h)], 1024, 768))).size == (1024, 768)
 
 
 def test_caption():

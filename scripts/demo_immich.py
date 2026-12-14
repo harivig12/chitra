@@ -9,6 +9,7 @@ Answers the calls Chitra makes: /api/server/version, /api/albums (one album "Fra
 Needs only Pillow (already in requirements.txt).
 """
 import io
+import functools
 import json
 import random
 import re
@@ -24,6 +25,8 @@ PEOPLE_NAMES = ["Asha", "Ravi", "Meera", "Kabir"]
 SKIN = [(224, 172, 130), (198, 134, 96), (240, 196, 160), (160, 106, 76)]
 CITIES = ["Lisbon", "Porto", "Kyoto", "Cusco", "Oslo", "Hanoi", "Nairobi", "Lima"]
 SKIES = [((30, 120, 247), (170, 215, 255)), ((250, 120, 60), (255, 214, 140)), ((60, 80, 170), (190, 160, 220)), ((20, 150, 160), (190, 240, 235))]
+# A mixed set like a real album, so the frame's pairing shows: (width, height) per shape.
+UPRIGHT, WIDE, CLASSIC = (1440, 1920), (2560, 1440), (1600, 1200)
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 
 
@@ -35,8 +38,14 @@ def asset_id(n: int) -> str:
     return f"00000000-0000-4000-8000-{n:012d}"
 
 
+def shape(n: int) -> tuple[int, int]:
+    """4 upright (n = 2, 5, 8, 11), 4 wide 16:9 (3, 6, 9, 12), the rest 4:3."""
+    return (WIDE, CLASSIC, UPRIGHT)[n % 3]
+
+
 def build_data() -> tuple[list[dict], list[dict], dict[str, set[str]]]:
-    """12 pictures: 3 taken on today's month and day in earlier years, the rest spread over other dates."""
+    """12 pictures: 3 taken on today's month and day in earlier years (one of each shape), the rest
+    spread over other dates. width/height match the pixels served, as Immich's asset fields do."""
     rnd = random.Random(7)
     today = date.today()
     people = [{"id": person_id(i + 1), "name": n, "birthDate": None, "thumbnailPath": f"/demo/{i + 1}.jpeg", "isHidden": False,
@@ -51,7 +60,8 @@ def build_data() -> tuple[list[dict], list[dict], dict[str, set[str]]]:
             when = datetime(2015 + n % 8, 1 + (n * 5) % 12, 1 + (n * 7) % 27, 9 + n % 8, 30, tzinfo=timezone.utc)
         iso = when.strftime("%Y-%m-%dT%H:%M:%S.000Z")
         aid = asset_id(n)
-        assets.append({"id": aid, "type": "IMAGE", "localDateTime": iso, "fileCreatedAt": iso, "visibility": "timeline",
+        w, h = shape(n)
+        assets.append({"id": aid, "type": "IMAGE", "width": w, "height": h, "localDateTime": iso, "fileCreatedAt": iso, "visibility": "timeline",
                        "isTrashed": False, "exifInfo": {"city": CITIES[n % len(CITIES)]}})
         on[aid] = {person_id(1 + k) for k in range(4) if (n + k) % 3 == 0 or (n == 1 and k < 2)}
     return assets, people, on
@@ -68,20 +78,23 @@ def face(draw: ImageDraw.ImageDraw, cx: int, cy: int, r: int, skin: tuple[int, i
     draw.arc((cx - r // 2, cy - r // 4, cx + r // 2, cy + r // 2), 20, 160, fill=(120, 50, 50), width=max(2, r // 14))
 
 
-def picture(n: int, w: int = 1024, h: int = 768) -> bytes:
-    """Sky gradient, sun, hills, and a simple face circle per person on the asset."""
+@functools.lru_cache(maxsize=None)
+def picture(n: int) -> bytes:
+    """Sky gradient, sun, hills, and a simple face circle per person on the asset, at the asset's size."""
+    w, h = shape(n)
+    unit = min(w, h) / 768  # sun and faces scale with the picture
     top, bottom = SKIES[n % len(SKIES)]
     im = Image.new("RGB", (w, h))
     d = ImageDraw.Draw(im)
     for y in range(h):
         t = y / h
         d.line((0, y, w, y), fill=tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)))
-    d.ellipse((w * (0.15 + 0.07 * (n % 7)), h * 0.12, w * (0.15 + 0.07 * (n % 7)) + 110, h * 0.12 + 110), fill=(255, 180, 0))
+    d.ellipse((w * (0.15 + 0.07 * (n % 7)), h * 0.12, w * (0.15 + 0.07 * (n % 7)) + 110 * unit, h * 0.12 + 110 * unit), fill=(255, 180, 0))
     d.polygon([(0, h), (0, h * 0.7), (w * 0.3, h * 0.45), (w * 0.55, h * 0.72), (w * 0.75, h * 0.55), (w, h * 0.75), (w, h)], fill=(24, 194, 73))
     d.polygon([(0, h), (0, h * 0.85), (w * 0.4, h * 0.7), (w, h * 0.88), (w, h)], fill=(20, 150, 60))
     ids = sorted(ON_ASSET.get(asset_id(n), ()))
     for k, pid in enumerate(ids):
-        face(d, int(w * (0.3 + 0.4 * k / max(1, len(ids)) + 0.1)), int(h * 0.78), 70, SKIN[int(pid[-1]) % 4 - 1])
+        face(d, int(w * (0.3 + 0.4 * k / max(1, len(ids)) + 0.1)), int(h * 0.78), round(70 * unit), SKIN[int(pid[-1]) % 4 - 1])
     out = io.BytesIO()
     im.save(out, "JPEG", quality=80)
     return out.getvalue()

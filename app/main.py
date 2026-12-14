@@ -152,29 +152,32 @@ def create_app(
         return frame_html(request, k, "page")
 
     @app.get("/frame/next")
-    async def frame_next(request: Request, k: str = "") -> Response:
+    async def frame_next(request: Request, k: str = "", w: int = 1024, h: int = 768) -> Response:
+        """The next slide for a w x h screen (the page sends its own size; the shape decides pairing)."""
         access, _ = check(request, k, "photo")
         if not access.allowed:
             return JSONResponse({"error": "This device is not allowed to show the frame. Open the frame address again to see why."}, status_code=403)
         try:
-            photo = await request.app.state.shared.frame.next_photo()
+            photo = await request.app.state.shared.frame.next_photo(w, h)
         except FrameError as exc:
             log.warning("No photo: %s", exc)
             return JSONResponse({"error": str(exc)}, status_code=503)
         log.log(5, "Next photo %s (on this day: %s).", photo["id"], photo["on_this_day"])
         return JSONResponse(photo)
 
-    @app.get("/frame/img/{asset_id}")
-    async def frame_image(request: Request, asset_id: str, k: str = "", w: int = 1024, h: int = 768) -> Response:
+    @app.get("/frame/img/{slide_id}")
+    async def frame_image(request: Request, slide_id: str, k: str = "", w: int = 1024, h: int = 768) -> Response:
+        """One composed slide. `slide_id` is "<id>" or "<idA>+<idB>"; the page sends the '+' as %2B,
+        which the router decodes; a literal '+' in a path is not a space, so both forms work."""
         access, _ = check(request, k, "image")
         if not access.allowed:
             return Response(status_code=403)
         try:
-            data = await request.app.state.shared.frame.image(asset_id, w, h)
+            data = await request.app.state.shared.frame.image(slide_id, w, h)
         except KeyError:
             return Response(status_code=404)
-        except (FrameError, OSError, ValueError) as exc:  # Immich down, or a preview Pillow can't read
-            log.warning("Image %s not read: %s", asset_id, exc)
+        except (FrameError, OSError, ValueError) as exc:  # Immich down, or no preview Pillow can read
+            log.warning("Image %s not read: %s", slide_id, exc)
             return Response(status_code=503)
         return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 

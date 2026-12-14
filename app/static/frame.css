@@ -9,7 +9,8 @@ body {
 .layer {
   position: absolute; top: 0; left: 0; right: 0; bottom: 0;
   background-color: #000; background-position: center center; background-repeat: no-repeat;
-  -webkit-background-size: cover; background-size: cover;
+  /* contain: the server already fits the whole slide to the screen; a size mismatch must never crop. */
+  -webkit-background-size: contain; background-size: contain;
   opacity: 0; -webkit-transition: opacity 1.2s ease-in-out; transition: opacity 1.2s ease-in-out;
 }
 .layer.on { opacity: 1; }

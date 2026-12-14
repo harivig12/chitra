@@ -26,10 +26,41 @@ class Photo:
     id: str
     city: str | None
     local: datetime  # wall-clock time the photo was taken (Immich's localDateTime, tz label ignored)
+    width: int = 0  # as the photo is seen (EXIF rotation applied); 0 when Immich did not say
+    height: int = 0
 
     @property
     def md(self) -> tuple[int, int]:
         return (self.local.month, self.local.day)
+
+    @property
+    def upright(self) -> bool:
+        """Portrait. A nearly square photo (within 5 %) counts as landscape; unknown size too."""
+        return self.height > self.width * 1.05
+
+
+def _side(value: Any) -> int:
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _dims(a: dict[str, Any], exif: dict[str, Any]) -> tuple[int, int]:
+    """Width and height as shown.
+
+    Immich's asset width/height already have the EXIF rotation applied (checked on a real
+    server: orientation 6/8 assets give an upright width/height matching the preview), so
+    they are used as they are. exifImageWidth/Height are the raw sensor size, so only that
+    fallback is swapped for orientations 5 to 8 (a quarter turn).
+    """
+    w, h = _side(a.get("width")), _side(a.get("height"))
+    if w and h:
+        return w, h
+    w, h = _side(exif.get("exifImageWidth")), _side(exif.get("exifImageHeight"))
+    if str(exif.get("orientation") or "").strip() in ("5", "6", "7", "8"):
+        w, h = h, w
+    return w, h
 
 
 def _local(value: str | None) -> datetime | None:
@@ -49,7 +80,8 @@ def _photo(a: dict[str, Any]) -> Photo | None:
     if local is None or local.year < 1900:  # a few libraries hold bad EXIF dates (year 908)
         return None
     exif = a.get("exifInfo") or {}
-    return Photo(id=str(a["id"]), city=exif.get("city") or None, local=local)
+    w, h = _dims(a, exif)
+    return Photo(id=str(a["id"]), city=exif.get("city") or None, local=local, width=w, height=h)
 
 
 PEOPLE_403 = "The API key lacks person.read, so people cannot be listed."

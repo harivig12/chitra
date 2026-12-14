@@ -1,8 +1,11 @@
-"""Which photo comes next, and the resized image for the tablet's screen.
+"""Which slide comes next, and the composed image for the tablet's screen.
 
 Photos taken on today's date in earlier years come first (each once per day), then random
-photos from the album, never repeating within the last RECENT. Images are resized on the server
-to the tablet's screen, so an old device never decodes a 12-megapixel photo.
+photos from the album, never repeating within the last RECENT. Nothing is ever cropped: a photo
+that suits the screen's shape is shown whole on a blurred fill; one that does not (upright on a
+sideways screen, landscape on an upright one) is paired with another such photo from the same
+source. The server composes each slide into one JPEG of the screen size, so an old device never
+decodes a 12-megapixel photo and holds one image per slide.
 """
 
 from __future__ import annotations
@@ -11,12 +14,13 @@ import asyncio
 import io
 import logging
 import random
+import re
 import time
 from collections import OrderedDict, deque
 from collections.abc import Callable
 from datetime import date, datetime
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 from .immich import Immich, ImmichError, Photo
 from .selection import in_range, merge_any, window_for
@@ -33,6 +37,11 @@ SERVED_KEEP = 500  # ids this frame was offered; only these can be fetched throu
 IMAGE_KEEP = 24  # resized images held in memory (the page preloads one ahead)
 MIN_SIDE, MAX_SIDE = 160, 2048
 JPEG_QUALITY = 82
+BLUR_SCALE = 8  # the blurred fill is made at 1/8 size
+DARKEN = 0.35  # the blurred fill is this much darker than the photo
+GAP_AT_1024 = 8  # px between the two photos of a pair on a 1024 px screen
+GAP_COLOUR = (12, 12, 12)
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)  # fullmatch: no trailing newline
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 
@@ -46,15 +55,66 @@ def fit_size(value: int) -> int:
     return min(MAX_SIDE, -(-v // 64) * 64)
 
 
-def resize_cover(data: bytes, w: int, h: int) -> bytes:
-    """Scale (never up) so the photo covers a w x h screen; the page crops it with background-size: cover."""
+def slide_parts(slide_id: str) -> list[str]:
+    """The photo ids of a slide id ("<id>" or "<idA>+<idB>"). KeyError for anything else."""
+    parts = slide_id.split("+")
+    if len(parts) > 2 or len(set(parts)) != len(parts) or not all(UUID.fullmatch(p) for p in parts):
+        raise KeyError(slide_id)
+    return parts
+
+
+def _decode(data: bytes) -> Image.Image:
     with Image.open(io.BytesIO(data)) as src:
-        img = ImageOps.exif_transpose(src).convert("RGB")
-    scale = max(w / img.width, h / img.height)
-    if scale < 1:
-        img = img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))), Image.LANCZOS)
+        return ImageOps.exif_transpose(src).convert("RGB")
+
+
+def _cell(img: Image.Image, cw: int, ch: int) -> Image.Image:
+    """The whole photo fitted in a cw x ch box (never scaled up), on a blurred, darkened copy of itself.
+
+    The fill is made at 1/8 size and scaled up, so it costs little even on a slow server.
+    """
+    sw, sh = max(1, cw // BLUR_SCALE), max(1, ch // BLUR_SCALE)
+    scale = max(sw / img.width, sh / img.height)
+    bw, bh = sw / scale, sh / scale
+    box = ((img.width - bw) / 2, (img.height - bh) / 2, (img.width + bw) / 2, (img.height + bh) / 2)
+    small = img.resize((sw, sh), Image.BILINEAR, box=box, reducing_gap=2.0)
+    small = small.filter(ImageFilter.GaussianBlur(max(2.0, min(sw, sh) / 24)))
+    cell = ImageEnhance.Brightness(small.resize((cw, ch), Image.BILINEAR)).enhance(1 - DARKEN)
+    fit = min(cw / img.width, ch / img.height, 1.0)
+    fw, fh = min(cw, max(1, round(img.width * fit))), min(ch, max(1, round(img.height * fit)))
+    fg = img if (fw, fh) == img.size else img.resize((fw, fh), Image.LANCZOS, reducing_gap=3.0)
+    cell.paste(fg, ((cw - fw) // 2, (ch - fh) // 2))
+    return cell
+
+
+def compose(parts: list[bytes], w: int, h: int) -> bytes:
+    """One w x h JPEG for a slide: one photo, or two side by side (stacked on an upright screen).
+
+    Nothing is cropped. A part Pillow cannot read is left out; ValueError when none can be read.
+    """
+    imgs = []
+    for data in parts:
+        try:
+            imgs.append(_decode(data))
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            log.warning("A preview could not be read (%s); it is left out of the slide.", exc)
+    if not imgs:
+        raise ValueError("no readable preview")
+    if len(imgs) == 1:
+        canvas = _cell(imgs[0], w, h)
+    else:
+        canvas = Image.new("RGB", (w, h), GAP_COLOUR)
+        gap = max(2, round(GAP_AT_1024 * max(w, h) / 1024))
+        if w >= h:  # sideways screen: left | right
+            a = (w - gap) // 2
+            canvas.paste(_cell(imgs[0], a, h), (0, 0))
+            canvas.paste(_cell(imgs[1], w - gap - a, h), (a + gap, 0))
+        else:  # upright screen: top over bottom
+            a = (h - gap) // 2
+            canvas.paste(_cell(imgs[0], w, a), (0, 0))
+            canvas.paste(_cell(imgs[1], w, h - gap - a), (0, a + gap))
     out = io.BytesIO()
-    img.save(out, "JPEG", quality=JPEG_QUALITY, optimize=True, progressive=True)
+    canvas.save(out, "JPEG", quality=JPEG_QUALITY, optimize=True, progressive=True)
     return out.getvalue()
 
 
@@ -186,8 +246,15 @@ class Frame:
             "night_start": e.night_start, "night_end": e.night_end,
         }
 
-    async def next_photo(self) -> dict:
+    async def next_photo(self, w: int = 1024, h: int = 768) -> dict:
+        """The next slide for a w x h screen: one photo, or two that each need a partner."""
         today = datetime.now().astimezone().date()
+        upright_screen = fit_size(h) > fit_size(w)
+
+        def needs_partner(p: Photo) -> bool:
+            # Unknown size (0 x 0) is not upright, so it counts as landscape.
+            return p.upright != upright_screen
+
         async with self._lock:
             e = self._provider()
             key = selection_key(e)
@@ -204,20 +271,65 @@ class Frame:
                     self._start_on_this_day(album_id, today)
                 if e.on_this_day and self._otd_queue:
                     photo, otd = self._otd_queue.pop(), True
+                    partner = self._otd_partner(photo, needs_partner) if needs_partner(photo) else None
                 else:
                     photo, otd = await self._random_photo(album_id), False
+                    partner = await self._random_partner(album_id, photo, needs_partner) if needs_partner(photo) else None
             except ImmichError as exc:
                 raise FrameError(str(exc)) from exc
-            self._served[photo.id] = None
-            self._served.move_to_end(photo.id)
+            shown = [photo] + ([partner] if partner else [])
+            slide_id = "+".join(p.id for p in shown)
+            for sid in [p.id for p in shown] + ([slide_id] if partner else []):
+                self._served[sid] = None
+                self._served.move_to_end(sid)
             while len(self._served) > SERVED_KEEP:
                 self._served.popitem(last=False)
+        parts = [
+            {"id": p.id, "caption": caption(p, today, otd) if e.show_details else "", "on_this_day": otd} for p in shown
+        ]
         return {
-            "id": photo.id,
-            "caption": caption(photo, today, otd) if e.show_details else "",
+            "id": slide_id,
+            "caption": "  |  ".join(p["caption"] for p in parts if p["caption"]),
             "on_this_day": otd,
             "settings": self.settings(),
+            "photos": parts,
         }
+
+    def _otd_partner(self, photo: Photo, wanted: Callable[[Photo], bool]) -> Photo | None:
+        """The next on-this-day photo that also needs a partner, taken out of the queue."""
+        for i in range(len(self._otd_queue) - 1, -1, -1):
+            p = self._otd_queue[i]
+            if p.id != photo.id and wanted(p):
+                del self._otd_queue[i]
+                self._recent.append(p.id)
+                return p
+        return None
+
+    def _take_random(self, photo: Photo, wanted: Callable[[Photo], bool]) -> Photo | None:
+        for i in range(len(self._random) - 1, -1, -1):
+            p = self._random[i]
+            if p.id != photo.id and wanted(p):
+                del self._random[i]
+                self._recent.append(p.id)
+                return p
+        return None
+
+    async def _random_partner(self, album_id: str, photo: Photo, wanted: Callable[[Photo], bool]) -> Photo | None:
+        """The next random photo that also needs a partner. At most one extra batch is fetched;
+        its other photos stay queued. None (the photo is shown alone) when there is no such photo."""
+        found = self._take_random(photo, wanted)
+        if found is not None:
+            return found
+        try:
+            batch = await self._random_batch(album_id)
+        except ImmichError as exc:
+            log.warning("No partner photo read (%s); showing the photo alone.", exc)
+            return None
+        queued = {p.id for p in self._random} | {photo.id}
+        fresh = [p for p in batch if p.id not in queued]
+        # A small album repeats sooner than RECENT allows; then any partner will do.
+        self._random = ([p for p in fresh if p.id not in self._recent] or fresh) + self._random
+        return self._take_random(photo, wanted)
 
     async def _random_batch(self, album_id: str) -> list[Photo]:
         e, ids = self._e, self._ids
@@ -249,20 +361,32 @@ class Frame:
 
     # ---- images -------------------------------------------------------------------------
 
-    async def image(self, asset_id: str, w: int, h: int) -> bytes:
-        """The photo resized for a w x h screen. Only photos this frame offered can be read."""
-        if asset_id not in self._served:
-            raise KeyError(asset_id)
-        key = (asset_id, fit_size(w), fit_size(h))
+    async def image(self, slide_id: str, w: int, h: int) -> bytes:
+        """The slide composed for a w x h screen. Only slides this frame offered can be read.
+
+        KeyError for a malformed or never-offered slide id. When one photo of a pair cannot be
+        fetched the other is shown alone; FrameError when none can be.
+        """
+        parts = slide_parts(slide_id)
+        if slide_id not in self._served:
+            raise KeyError(slide_id)
+        key = (slide_id, fit_size(w), fit_size(h))
         hit = self._images.get(key)
         if hit is not None:
             self._images.move_to_end(key)
             return hit
-        try:
-            data = await self._immich.preview(asset_id)
-        except ImmichError as exc:
-            raise FrameError(str(exc)) from exc
-        out = await asyncio.to_thread(resize_cover, data, key[1], key[2])
+        got: list[bytes] = []
+        errors: list[str] = []
+        for part in parts:
+            try:
+                got.append(await self._immich.preview(part))
+            except ImmichError as exc:
+                errors.append(str(exc))
+        if not got:
+            raise FrameError(errors[0])
+        if errors:
+            log.warning("One photo of slide %s not read (%s); showing the other alone.", slide_id, errors[0])
+        out = await asyncio.to_thread(compose, got, key[1], key[2])
         self._images[key] = out
         while len(self._images) > IMAGE_KEEP:
             self._images.popitem(last=False)
