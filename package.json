@@ -1,8 +1,0 @@
-{
-  "name": "chitra",
-  "private": true,
-  "description": "Dev-only JS test tooling (not part of the image).",
-  "devDependencies": {
-    "fast-check": "4.11.0"
-  }
-}

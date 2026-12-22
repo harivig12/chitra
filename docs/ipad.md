@@ -34,6 +34,6 @@ The iPad keeps the previous, current and next images. Going back further works, 
 
 Night hours follow the iPad's own clock, not the server's. See [Settings page](settings.md).
 
-## Kodi on the same iPad
+## Check it on the iPad
 
-Kodi decodes full-size photos on 512 MB of RAM, and large photos hang it. If you use Kodi, turn off pan and zoom in Settings, Pictures, Slideshow, and point it at resized copies. The Chitra page is the better slideshow for this device.
+Work through the [iPad check sheet](ipad-check.md) once after setup.

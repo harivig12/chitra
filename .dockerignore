@@ -6,7 +6,5 @@ tests
 docs
 __pycache__
 .pytest_cache
-node_modules
-package.json
 package-lock.json
 requirements-dev.txt

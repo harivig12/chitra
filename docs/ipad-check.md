@@ -1,4 +1,4 @@
-# iPad mini 1 (iOS 9.3.5, Safari 9) check sheet (task 15.1)
+# iPad mini 1 (iOS 9.3.5, Safari 9) check sheet
 
 Server: `http://<server-ip>:8780/`. Admin: `http://<server-ip>:8781/` (use a phone or laptop).
 Before you start: sign in to the admin page, set your own password, open Devices and add the iPad's IP.

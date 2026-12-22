@@ -5,7 +5,6 @@
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q tests
-npm install
 node --test tests/js/frame_time.test.mjs tests/js/frame_nav.test.mjs
 ```
 
