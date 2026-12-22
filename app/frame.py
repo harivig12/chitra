@@ -198,6 +198,14 @@ class Frame:
         self._people_seen = None
         log.info("Photo selection changed; starting a new queue.")
 
+    def _drop_hidden(self, hidden: frozenset[str]) -> None:
+        """A hidden photo is dropped from the queues and the recent list; the next photo already respects it."""
+        if not hidden:
+            return
+        self._otd_queue = [p for p in self._otd_queue if p.id not in hidden]
+        self._random = [p for p in self._random if p.id not in hidden]
+        if any(i in hidden for i in self._recent):
+            self._recent = deque((i for i in self._recent if i not in hidden), maxlen=RECENT)
     # ---- on this day: one search per earlier year (Immich answers oldest first) ----------
 
     def _start_on_this_day(self, album_id: str, today: date) -> None:
@@ -233,6 +241,7 @@ class Frame:
         except ImmichError as exc:
             log.warning("On-this-day photos not read (%s); showing random photos.", exc)
         random.shuffle(found)
+        found = [p for p in found if p.id not in self._e.hidden_photos]
         if self._otd_day == today:
             self._otd_queue = found
         log.info("%d photo(s) taken on %s in earlier years.", len(found), today.strftime("%d %b"))
@@ -242,7 +251,7 @@ class Frame:
     def settings(self) -> dict:
         e = self._e
         return {
-            "interval_s": e.interval_s, "clock_24h": e.clock_24h, "night": e.night,
+            "interval_s": e.interval_s, "clock_24h": e.clock_24h, "show_clock": e.show_clock, "night": e.night,
             "night_start": e.night_start, "night_end": e.night_end,
         }
 
@@ -262,6 +271,7 @@ class Frame:
                 self._reset(e)
                 self._key = key
             self._e = e
+            self._drop_hidden(frozenset(e.hidden_photos))
             try:
                 self._ids = await self._known_people(tuple(e.people))
                 if e.people and not self._ids:
@@ -343,7 +353,8 @@ class Frame:
             random.shuffle(batch)
         else:
             batch = await self._immich.random_photos(album_id, RANDOM_BATCH, person_ids=ids, after=after, before=before)
-        return [p for p in batch if in_range(p.local.date(), date_from, date_to)]
+        hidden = e.hidden_photos
+        return [p for p in batch if in_range(p.local.date(), date_from, date_to) and p.id not in hidden]
 
     async def _random_photo(self, album_id: str) -> Photo:
         for _ in range(3):

@@ -100,8 +100,10 @@
       <div class="meta" data-meta="interval_s"></div>
       <label class="row"><input type="checkbox" id="f-otd" data-field="on_this_day"> Show photos from this day in past years first</label>
       <div class="meta" data-meta="on_this_day"></div>
-      <label class="row"><input type="checkbox" id="f-details" data-field="show_details"> Show the place and date</label>
+      <label class="row"><input type="checkbox" id="f-details" data-field="show_details"> Show the place and date taken</label>
       <div class="meta" data-meta="show_details"></div>
+      <label class="row"><input type="checkbox" id="f-clock" data-field="show_clock"> Show the clock and date</label>
+      <div class="meta" data-meta="show_clock"></div>
       <label class="row"><input type="checkbox" id="f-24h" data-field="clock_24h"> Use a 24-hour clock</label>
       <div class="meta" data-meta="clock_24h"></div>
     </section>
@@ -121,6 +123,19 @@
       <div class="meta" data-meta="night_end"></div>
     </section>
 
+    <section class="card">
+      <h2>Hidden photos</h2>
+      <p class="hint-text">The frame never shows these photos. Immich is not changed. To find a photo id, open the photo in Immich: the address ends with the id.</p>
+      <ul id="hidden-list" class="ips"></ul>
+      <label for="hidden-new">Photo id</label>
+      <div class="inline">
+        <input id="hidden-new" autocomplete="off" inputmode="text" placeholder="0b7e3c1a-1234-4abc-8def-0123456789ab">
+        <button type="button" id="hidden-add" class="ghost">Add</button>
+      </div>
+      <p class="err" id="hidden-err"></p>
+      <p class="err" data-err="hidden_photos"></p>
+      <div class="meta" data-meta="hidden_photos"></div>
+    </section>
     <section class="card">
       <h2>Devices</h2>
       <p class="hint-text">Only these devices can open the frame page, unless it is open to the whole network or the link below is used.</p>

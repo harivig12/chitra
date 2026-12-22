@@ -14,7 +14,7 @@
     date: document.getElementById("date"), caption: document.getElementById("caption"),
     status: document.getElementById("status")
   };
-  var cfg = { interval_s: 10, clock_24h: false, night: true, night_start: "22:00", night_end: "06:00" };
+  var cfg = { interval_s: 10, clock_24h: false, show_clock: true, night: true, night_start: "22:00", night_end: "06:00" };
   // The server renders the saved settings into the page; without them night mode could start
   // from the guess above and, being dark, never fetch the real ones.
   try { var given = JSON.parse(body.getAttribute("data-cfg") || "null"); if (given && given.night_start) { cfg = given; } } catch (e) { /* keep the defaults */ }
@@ -52,6 +52,11 @@
 
   function nightNow() { return cfg.night && FrameTime.isNight(new Date(), cfg.night_start, cfg.night_end); }
 
+  // One place sets the body classes: "night" and "no-clock" (the clock and date are hidden).
+  function setBodyClass() {
+    var c = (night ? "night" : "") + (cfg.show_clock === false ? " no-clock" : "");
+    if (body.className !== c) { body.className = c; }
+  }
   function tickClock() {
     var now = new Date(), c = FrameTime.clock(now, cfg.clock_24h);
     el.time.textContent = c.time;
@@ -62,9 +67,10 @@
       fetchAhead(null); // refreshes cfg; the photo is only queued, nothing is shown at night
     }
     var n = nightNow();
+    setBodyClass();
     if (n !== night) {
       night = n;
-      body.className = night ? "night" : "";
+      setBodyClass();
       if (night) {
         // Drop the photos so the decoded images are freed; only the dim clock stays.
         layers[0].style.backgroundImage = "none";
@@ -197,7 +203,7 @@
     getJSON(url("/frame/next", sizeQuery()), function (status, data) {
       fetching = false;
       if (status !== 200 || !data || !data.id) { failed(status, data); return; }
-      if (data.settings) { cfg = data.settings; }
+      if (data.settings) { cfg = data.settings; setBodyClass(); }
       FrameNav.append(nav, { id: data.id, caption: data.caption });
       if (night) { return; }
       sync();

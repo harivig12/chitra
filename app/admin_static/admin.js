@@ -2,7 +2,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const SOURCE = { admin: "Saved here", env: "From .env", default: "Default" };
-  const state = { csrf: "", doc: null, albums: [], people: [], peopleError: "", loadNote: "", picked: new Set(), ips: [], clientIp: "" };
+  const state = { csrf: "", doc: null, albums: [], people: [], peopleError: "", loadNote: "", picked: new Set(), ips: [], hidden: [], clientIp: "" };
 
   async function api(method, path, body) {
     const opts = { method, headers: {}, credentials: "same-origin" };
@@ -103,9 +103,10 @@
     // dates, slideshow, night
     $("f-from").value = v.date_from || ""; $("f-to").value = v.date_to || "";
     $("f-interval").value = v.interval_s;
-    $("f-otd").checked = v.on_this_day; $("f-details").checked = v.show_details; $("f-24h").checked = v.clock_24h;
+    $("f-otd").checked = v.on_this_day; $("f-details").checked = v.show_details; $("f-24h").checked = v.clock_24h; $("f-clock").checked = v.show_clock;
     $("f-night").checked = v.night; $("f-ns").value = v.night_start; $("f-ne").value = v.night_end;
     state.ips = v.allow_list.slice(); renderIps();
+    state.hidden = v.hidden_photos.slice(); renderHidden();
     $("f-open").checked = v.open_mode; $("open-warn").hidden = !v.open_mode;
     renderMeta();
   }
@@ -166,6 +167,30 @@
   for (const id of ["who-all", "who-some"]) $(id).addEventListener("change", renderPeople);
   $("people-search").addEventListener("input", renderPeople);
 
+  // ---- hidden photos ----
+  const PHOTO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function renderHidden() {
+    const ul = $("hidden-list"); ul.replaceChildren();
+    if (!state.hidden.length) { const li = document.createElement("li"); li.textContent = "No photos are hidden."; ul.append(li); }
+    for (const id of state.hidden) {
+      const li = document.createElement("li"), c = document.createElement("code"); c.textContent = id;
+      const b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.textContent = "Remove";
+      b.setAttribute("aria-label", "Remove hidden photo " + id);
+      b.addEventListener("click", () => { state.hidden = state.hidden.filter((x) => x !== id); renderHidden(); say($("save-state"), ""); });
+      li.append(c, b); ul.append(li);
+    }
+  }
+  function addHidden(value) {
+    const id = value.trim().toLowerCase(); say($("hidden-err"), "");
+    if (!id) return;
+    if (!PHOTO_ID.test(id)) return say($("hidden-err"), "That is not a photo id. It looks like 0b7e3c1a-1234-4abc-8def-0123456789ab.");
+    if (state.hidden.length >= 500 && !state.hidden.includes(id)) return say($("hidden-err"), "At most 500 hidden photos.");
+    if (!state.hidden.includes(id)) state.hidden.push(id);
+    $("hidden-new").value = "";
+    renderHidden();
+  }
+  $("hidden-add").addEventListener("click", () => addHidden($("hidden-new").value));
+  $("hidden-new").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("hidden-add").click(); } });
   // ---- devices ----
   function renderIps() {
     const ul = $("ip-list"); ul.replaceChildren();
@@ -199,9 +224,9 @@
       people_mode: $("mode-together").checked ? "together" : "any",
       date_from: $("f-from").value || null, date_to: $("f-to").value || null,
       interval_s: $("f-interval").value === "" ? null : Number($("f-interval").value),
-      on_this_day: $("f-otd").checked, show_details: $("f-details").checked, clock_24h: $("f-24h").checked,
+      on_this_day: $("f-otd").checked, show_details: $("f-details").checked, clock_24h: $("f-24h").checked, show_clock: $("f-clock").checked,
       night: $("f-night").checked, night_start: $("f-ns").value, night_end: $("f-ne").value,
-      allow_list: state.ips.slice(), open_mode: $("f-open").checked,
+      allow_list: state.ips.slice(), hidden_photos: state.hidden.slice(), open_mode: $("f-open").checked,
     };
   }
   $("view-admin").addEventListener("submit", async (e) => {

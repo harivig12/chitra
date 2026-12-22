@@ -136,7 +136,7 @@ def create_app(
         # The page starts with the saved settings, so night mode (on or off) is right before any
         # photo is fetched. _page escapes the JSON for the attribute; no inline script (CSP).
         e = request.app.state.shared.settings.effective()
-        cfg = {"interval_s": e.interval_s, "clock_24h": e.clock_24h, "night": e.night, "night_start": e.night_start, "night_end": e.night_end}
+        cfg = {"interval_s": e.interval_s, "clock_24h": e.clock_24h, "show_clock": e.show_clock, "night": e.night, "night_start": e.night_start, "night_end": e.night_end}
         return HTMLResponse(_page("frame.html", token=k if access.via == "token" else "", version=__version__, cfg=json.dumps(cfg)))
 
     @app.get("/health")
@@ -198,8 +198,8 @@ async def _startup_report(config: Config, state: AppState) -> None:
     people = f"{len(e.people)} ({e.people_mode})" if e.people else "none"
     dates = f"{e.date_from or 'any'} to {e.date_to or 'any'}"
     log.info(
-        "Settings file %s: %s. People filter: %s. Dates: %s. Allowed device IPs: %d. Open mode: %s.",
-        state.settings.path, state.settings.status, people, dates, len(e.allow_list), "ON (any device may open the frame)" if e.open_mode else "off",
+        "Settings file %s: %s. People filter: %s. Dates: %s. Allowed device IPs: %d. Hidden photos: %d. Open mode: %s.",
+        state.settings.path, state.settings.status, people, dates, len(e.allow_list), len(e.hidden_photos), "ON (any device may open the frame)" if e.open_mode else "off",
     )
     log.info("Frame address: http://<this-server>:%s/ (port 8780 inside the container).", "8780")
     if config.admin:

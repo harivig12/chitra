@@ -18,7 +18,7 @@ FRAME_PORT = 8780  # the port the frame listens on inside the container
 # Managed setting name -> its env var (only these can be overridden from the admin UI).
 MANAGED_ENV = {
     "album": "FRAME_ALBUM", "interval_s": "FRAME_INTERVAL_S", "on_this_day": "FRAME_ON_THIS_DAY",
-    "show_details": "FRAME_SHOW_DETAILS", "clock_24h": "FRAME_CLOCK_24H", "night": "FRAME_NIGHT",
+    "show_details": "FRAME_SHOW_DETAILS", "show_clock": "FRAME_SHOW_CLOCK", "clock_24h": "FRAME_CLOCK_24H", "night": "FRAME_NIGHT",
     "night_start": "FRAME_NIGHT_START", "night_end": "FRAME_NIGHT_END",
 }
 MIN_TOKEN = 16
@@ -36,6 +36,7 @@ class Config:
     interval_s: int = 10
     on_this_day: bool = True  # photos taken on today's date in earlier years come first
     show_details: bool = True  # place and date under the photo
+    show_clock: bool = True  # the clock and date on the frame
     clock_24h: bool = False
     night: bool = True  # between night_start and night_end: no photos, a dim clock only
     night_start: str = "22:00"
@@ -115,6 +116,7 @@ def from_env(env: Mapping[str, str] | None = None) -> Config:
         interval_s=interval,
         on_this_day=_flag(env, "FRAME_ON_THIS_DAY", True),
         show_details=_flag(env, "FRAME_SHOW_DETAILS", True),
+        show_clock=_flag(env, "FRAME_SHOW_CLOCK", True),
         clock_24h=_flag(env, "FRAME_CLOCK_24H", False),
         night=_flag(env, "FRAME_NIGHT", True),
         night_start=_hhmm(env, "FRAME_NIGHT_START", "22:00"),

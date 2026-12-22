@@ -52,6 +52,8 @@ body.night .clock {
 }
 body.night .date { color: #3a3a3a; }
 
+/* The clock and date are switched off in the settings; at night this leaves a black screen. */
+body.no-clock .clock { display: none; }
 /* Portrait or a small screen. */
 @media (max-width: 700px) {
   .time { font-size: 60px; }
