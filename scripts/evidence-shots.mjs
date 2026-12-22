@@ -2,12 +2,15 @@
 // Screenshot evidence for the frame page and admin page, against a throwaway instance (see the README in the output folder).
 // Uses the CDP helper in scripts/cdp.mjs. Run it against the demo Immich (scripts/demo_immich.py) so no real photos appear.
 // Usage: node scripts/evidence-shots.mjs <outdir> <frameUrl> <deniedUrl> <adminUrl> <startPw> <newPw>
+//    or: node scripts/evidence-shots.mjs --frame-only <outdir> <frameUrl> <WxH> <name>=<slideIdRegex>...
+//        Frame only: taps "next" until each regex has matched the slide on screen, and shoots it as <name>.png.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { findChrome, launchChrome, CDPClient } from "./cdp.mjs";
 
-const [out, frameUrl, deniedUrl, adminUrl, startPw, newPw] = process.argv.slice(2);
+const frameOnly = process.argv[2] === "--frame-only";
+const [out, frameUrl, deniedUrl, adminUrl, startPw, newPw] = process.argv.slice(frameOnly ? 3 : 2);
 fs.mkdirSync(out, { recursive: true });
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ev-chrome-"));
 const { proc, wsUrl } = await launchChrome(findChrome(), dir);
@@ -43,7 +46,34 @@ async function shot(name, full) {
 const ready = async () => { for (let i = 0; i < 40; i++) { if (await ev("document.getElementById('f-album')&&document.getElementById('f-album').options.length>0&&document.getElementById('f-interval').value!==''")) return; await sleep(500); } };
 const set = (id, v) => ev(`(()=>{const e=document.getElementById(${JSON.stringify(id)});e.value=${JSON.stringify(v)};e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
 
+// The slide on screen: the id in the front layer's /frame/img/<id> url, once no "Loading" shows.
+const onScreen = () => ev(`(()=>{const l=document.querySelector('.layer.on');const s=document.getElementById('status');
+  if(!l||(s&&s.textContent))return null;const m=/\\/frame\\/img\\/([^?"')]+)/.exec(l.style.backgroundImage);return m?decodeURIComponent(m[1]):null;})()`);
+
+async function frameShots([size, ...specs]) {
+  const [w, h] = size.split("x").map(Number);
+  const want = specs.map((x) => { const i = x.indexOf("="); return [x.slice(0, i), new RegExp(x.slice(i + 1))]; });
+  results.slides = [];
+  await open(frameUrl, w, h); await sleep(3000);
+  for (let step = 0; step < 40 && want.length; step++) {
+    let id = null;
+    for (let i = 0; i < 20 && !id; i++) { id = await onScreen(); if (!id) await sleep(500); }
+    results.slides.push(id);
+    const hit = want.findIndex(([, re]) => id && re.test(id));
+    if (hit >= 0) {
+      await sleep(1800); // let the cross-fade finish
+      await shot(want[hit][0], false); results[want[hit][0]].slide = id;
+      want.splice(hit, 1);
+    }
+    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: Math.round(w * 0.9), y: Math.round(h / 2), button: "left", clickCount: 1 }, sid);
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: Math.round(w * 0.9), y: Math.round(h / 2), button: "left", clickCount: 1 }, sid);
+    await sleep(2500);
+  }
+  results.notFound = want.map(([n]) => n);
+}
+
 try {
+  if (frameOnly) { await frameShots(process.argv.slice(5)); throw "done"; }
   await open(frameUrl, 1024, 768); await sleep(25000); await shot("frame-1024x768-day", false);
   await open(deniedUrl, 1024, 768); await shot("frame-not-allowed-1024x768", false);
   await open(adminUrl, 390, 800); await shot("admin-signin-390", true);
@@ -66,8 +96,10 @@ try {
   for (const [n, u] of [["frame", frameUrl], ["admin", adminUrl]]) {
     const r = await fetch(u); results.csp[n] = r.headers.get("content-security-policy");
   }
+} catch (e) {
+  if (e !== "done") throw e;
 } finally {
-  fs.writeFileSync(`${out}/scroll-check.json`, JSON.stringify(results, null, 2));
+  fs.writeFileSync(`${out}/${frameOnly ? `frame-check-${process.argv[5]}` : "scroll-check"}.json`, JSON.stringify(results, null, 2));
   cdp.close(); proc.kill(); await sleep(1500); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch {};
 }
 console.log(JSON.stringify(results, null, 1));

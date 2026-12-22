@@ -26,6 +26,15 @@ def asset(n: int, taken: str = "2015-06-06T16:12:55.000Z", city: str | None = "L
     }
 
 
+def upright(n: int, **kw):
+    """A portrait asset (Immich's width/height are as shown, EXIF rotation applied)."""
+    return asset(n, width=3000, height=4000, **kw)
+
+
+def landscape(n: int, **kw):
+    return asset(n, width=4000, height=3000, **kw)
+
+
 def person(n: int, name: str | None = "", hidden: bool = False) -> dict:
     """A person as GET /api/people returns it (name is "" when unnamed). Shape: docs/diagnosis/2026-12-11-immich-people-api.md."""
     return {
@@ -35,9 +44,9 @@ def person(n: int, name: str | None = "", hidden: bool = False) -> dict:
     }
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 _TS = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$")
-def jpeg(w: int = 2000, h: int = 1500) -> bytes:
+def jpeg(w: int = 2000, h: int = 1500, colour: tuple[int, int, int] = (120, 80, 40)) -> bytes:
     out = io.BytesIO()
-    Image.new("RGB", (w, h), (120, 80, 40)).save(out, "JPEG", quality=70)
+    Image.new("RGB", (w, h), colour).save(out, "JPEG", quality=70)
     return out.getvalue()
 
 
@@ -54,6 +63,8 @@ class FakeImmich:
         self.people: list[dict] = []                      # GET /api/people rows, in the order Immich returns them
         self.asset_people: dict[str, set[str]] = {}       # asset id -> person ids on it
         self.deny_people = False                          # True: people routes answer 403 (key lacks person.read)
+        self.images: dict[str, bytes] = {}                # asset id -> its preview (default: self.image)
+        self.fail_previews: set[str] = set()              # asset ids whose preview answers 500
     def _bad(self, field: str, msg: str) -> httpx.Response:
         return httpx.Response(400, json={"message": "Validation failed", "errors": [{"code": "invalid_format", "path": ["body", field], "message": msg}]})
     def _filter(self, body: dict, items: list[dict]) -> httpx.Response | list[dict]:
@@ -124,7 +135,10 @@ class FakeImmich:
                 return httpx.Response(404, json={"message": "Not found or no person.read access", "error": "Bad Request", "statusCode": 400})
             return httpx.Response(200, content=self.image, headers={"content-type": "image/jpeg"})
         if path.startswith("/api/assets/") and path.endswith("/thumbnail"):
-            return httpx.Response(200, content=self.image, headers={"content-type": "image/jpeg"})
+            aid = path.split("/")[3]
+            if aid in self.fail_previews:
+                return httpx.Response(500, json={"message": "nope"})
+            return httpx.Response(200, content=self.images.get(aid, self.image), headers={"content-type": "image/jpeg"})
         return httpx.Response(404)
 
 
