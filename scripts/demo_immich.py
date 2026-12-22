@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """A tiny fake Immich for development and screenshots. Serves generated pictures only, never real photos.
 
-    python scripts/demo_immich.py [port]        # default 18900, listens on 127.0.0.1
+    python scripts/demo_immich.py [port] [--photos DIR]   # default port 18900, listens on 127.0.0.1
+With --photos DIR it serves the JPEG/PNG files of DIR (asset ids stable per file name, EXIF orientation applied,
+preview 1440 px and thumbnail 250 px on the long side, dates spread over several years, a few on today's date in
+earlier years, made-up cities) instead of generated pictures. Without it the generated set is served.
 
 Answers the calls Chitra makes: /api/server/version, /api/albums (one album "Frame"), /api/search/random,
 /api/search/metadata, /api/people (paged like docs/diagnosis/2026-12-11-immich-people-api.md),
@@ -10,6 +13,9 @@ Needs only Pillow (already in requirements.txt).
 """
 import io
 import functools
+import argparse
+import uuid
+from pathlib import Path
 import json
 import random
 import re
@@ -18,7 +24,7 @@ from datetime import date, datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 ALBUM_ID = "11111111-1111-4111-8111-111111111111"
 PEOPLE_NAMES = ["Asha", "Ravi", "Meera", "Kabir"]
@@ -68,6 +74,39 @@ def build_data() -> tuple[list[dict], list[dict], dict[str, set[str]]]:
 
 
 ASSETS, PEOPLE, ON_ASSET = build_data()
+PHOTOS: dict[str, dict[str, bytes]] = {}  # asset id -> {"preview": jpeg, "thumbnail": jpeg}; empty in generated mode
+PREVIEW_PX, THUMB_PX = 1440, 250
+PHOTO_TYPES = (".jpg", ".jpeg", ".png")
+def _jpeg(im: Image.Image, long_side: int) -> bytes:
+    im = im.copy()
+    im.thumbnail((long_side, long_side), Image.LANCZOS)
+    out = io.BytesIO()
+    im.save(out, "JPEG", quality=85)
+    return out.getvalue()
+def load_photos(folder: Path, today: date | None = None) -> None:
+    """Replace the generated set with the pictures in `folder` (sorted by name). Nothing is read from Immich."""
+    today = today or date.today()
+    files = sorted(f for f in Path(folder).iterdir() if f.suffix.lower() in PHOTO_TYPES)
+    if not files:
+        raise SystemExit(f"No .jpg or .png files in {folder}")
+    assets, photos = [], {}
+    for n, f in enumerate(files):
+        with Image.open(f) as raw:
+            im = ImageOps.exif_transpose(raw).convert("RGB")  # width/height as shown, like Immich's fields
+        if n < 3:  # the first three are "on this day" in earlier years
+            when = datetime(today.year - 1 - n, today.month, min(today.day, 28), 10 + n, 15, tzinfo=timezone.utc)
+        else:
+            when = datetime(2016 + n % 9, 1 + (n * 5) % 12, 1 + (n * 7) % 27, 9 + n % 8, 30, tzinfo=timezone.utc)
+        iso = when.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        aid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"chitra-demo/{f.name}"))
+        assets.append({"id": aid, "type": "IMAGE", "width": im.width, "height": im.height, "localDateTime": iso, "fileCreatedAt": iso,
+                       "visibility": "timeline", "isTrashed": False, "exifInfo": {"city": CITIES[n % len(CITIES)]}})
+        photos[aid] = {"preview": _jpeg(im, PREVIEW_PX), "thumbnail": _jpeg(im, THUMB_PX)}
+    ASSETS[:] = assets
+    ON_ASSET.clear()
+    ON_ASSET.update({a["id"]: set() for a in assets})
+    PHOTOS.clear()
+    PHOTOS.update(photos)
 
 
 def face(draw: ImageDraw.ImageDraw, cx: int, cy: int, r: int, skin: tuple[int, int, int]) -> None:
@@ -150,6 +189,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, {"message": "Not found"}) if idx is None else self.send(200, person_thumb(idx), "image/jpeg")
         m = re.fullmatch(r"/api/assets/([^/]+)/thumbnail", path)
         if m:
+            if PHOTOS:
+                kind = "preview" if q.get("size", [""])[0] == "preview" else "thumbnail"
+                data = PHOTOS.get(m.group(1), {}).get(kind)
+                return self.send(404, {"message": "Not found"}) if data is None else self.send(200, data, "image/jpeg")
             n = next((i + 1 for i, a in enumerate(ASSETS) if a["id"] == m.group(1)), None)
             return self.send(404, {"message": "Not found"}) if n is None else self.send(200, picture(n), "image/jpeg")
         self.send(404, {"message": "Not found"})
@@ -169,6 +212,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 18900
-    print(f"Demo Immich on http://127.0.0.1:{port} (generated pictures only)", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    ap = argparse.ArgumentParser(description="A tiny fake Immich for development and screenshots.")
+    ap.add_argument("port", nargs="?", type=int, default=18900)
+    ap.add_argument("--photos", type=Path, help="serve the pictures in this folder instead of generated ones")
+    args = ap.parse_args()
+    if args.photos:
+        load_photos(args.photos)
+    print(f"Demo Immich on http://127.0.0.1:{args.port} ({len(ASSETS)} {'photos from ' + str(args.photos) if args.photos else 'generated pictures only'})", flush=True)
+    ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()

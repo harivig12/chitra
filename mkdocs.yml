@@ -19,6 +19,7 @@ nav:
   - Settings page: settings.md
   - Configuration: configuration.md
   - Photo layout: layout.md
+  - Try it with sample photos: demo.md
   - Security: security.md
   - Admin commands: cli.md
   - Troubleshooting: troubleshooting.md
