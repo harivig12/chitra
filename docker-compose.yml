@@ -6,7 +6,7 @@
 #    The old link still works: docker exec chitra python -m app.cli link
 #
 # Edit only .env. Changing .env needs the container recreated (./deploy.sh), not just restarted.
-# A value saved in the settings page beats .env. All variables are listed in README.md.
+# A value saved in the settings page beats .env. All variables are listed in docs/configuration.md.
 # The API key needs asset.read, asset.view, album.read and person.read.
 name: chitra
 

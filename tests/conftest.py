@@ -158,11 +158,3 @@ def immich(fake, config) -> Immich:
         base_url=config.immich_url, headers={"x-api-key": KEY}, transport=httpx.MockTransport(fake)))
 
 
-# Property tests (hypothesis) run 100 examples with no per-example deadline (the offline suite stays quick).
-try:
-    from hypothesis import settings as _hyp_settings
-
-    _hyp_settings.register_profile("default", max_examples=100, deadline=None)
-    _hyp_settings.load_profile("default")
-except ImportError:  # hypothesis is dev-only; plain example tests still run without it
-    pass

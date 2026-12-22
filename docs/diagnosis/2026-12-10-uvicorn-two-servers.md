@@ -1,6 +1,6 @@
 # uvicorn 0.54.0: two servers in one event loop
 
-Checked against the installed `uvicorn==0.54.0` (`.venv`) on Python 3.12. Script: `scripts/two_servers_smoke.py`
+Checked against the installed `uvicorn==0.54.0` (`.venv`) on Python 3.12.  The behaviour is covered by `tests/test_two_servers.py`.
 (ports 18780/18781 and 18790-18793 used for the test; the live container was not touched).
 
 ## Signal hook (design assumption confirmed, with one change)
