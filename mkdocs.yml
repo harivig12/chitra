@@ -1,0 +1,25 @@
+site_name: Chitra
+site_description: An Immich album as a photo frame for old iPads and tablets
+repo_url: https://github.com/harivig12/chitra
+docs_dir: docs
+exclude_docs: |
+  evidence/
+  diagnosis/
+theme:
+  name: material
+  logo: chitra-logo.svg
+  features:
+    - navigation.sections
+    - content.code.copy
+nav:
+  - Home: index.md
+  - Install: install.md
+  - Set up an old iPad: ipad.md
+  - Settings page: settings.md
+  - Configuration: configuration.md
+  - Photo layout: layout.md
+  - Security: security.md
+  - Admin commands: cli.md
+  - Troubleshooting: troubleshooting.md
+  - Compare with Immich Kiosk: compare-kiosk.md
+  - Development: development.md
