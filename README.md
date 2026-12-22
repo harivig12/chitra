@@ -5,6 +5,8 @@
 Chitra (चित्र, Sanskrit for "picture") shows an Immich album as a photo frame. It is built so a 2012 iPad on iOS 9 can run it. The server resizes and lays out every photo, and the page is plain ES5. Read-only to Immich.
 
 ![The frame page](docs/img/frame.png)
+[![Watch the 26 second demo](docs/img/chitra-demo-poster.jpg)](docs/chitra-demo.mp4)
+
 No Immich at hand? [Try it with sample photos](docs/demo.md).
 
 ## Quick start

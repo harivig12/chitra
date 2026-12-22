@@ -1,4 +1,8 @@
 # Try it with sample photos
+
+[![Watch the 26 second demo](img/chitra-demo-poster.jpg)](chitra-demo.mp4)
+
+Watch the 26 second demo above: whole photos, upright pairs, tap navigation and night mode, all made by the real Chitra server. The photos are from the credits below.
 You can see Chitra work without Immich and without your own photos. A fake, read-only Immich serves 16 sample photos from [Lorem Picsum](https://picsum.photos) (Unsplash photos).
 ```bash
 .venv/bin/python scripts/fetch_demo_photos.py demo-photos
