@@ -27,6 +27,7 @@ UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 DATE = re.compile(r"^\d{4}-\d\d-\d\d$")
 MAX_PEOPLE = 20
 MAX_ALLOW = 64
+MAX_HIDDEN = 500
 # Names that exist but can never be changed from the admin UI (a wrong value would lock the owner out).
 ENV_ONLY = frozenset({"immich_url", "immich_api_key", "data_dir", "frame_port", "admin_port", "token", "admin_password"})
 # The fields that decide WHICH photos are queued; a change to any of them empties the queue.
@@ -56,17 +57,19 @@ class Effective:
     interval_s: int = 10
     on_this_day: bool = True
     show_details: bool = True
+    show_clock: bool = True
     clock_24h: bool = False
     night: bool = True
     night_start: str = "22:00"
     night_end: str = "06:00"
     allow_list: tuple[str, ...] = ()
+    hidden_photos: tuple[str, ...] = ()
     open_mode: bool = False
     sources: Mapping[str, str] = field(default_factory=dict, compare=False)
 
 
 FIELDS = tuple(f for f in Effective.__dataclass_fields__ if f != "sources")
-_LIST_FIELDS = ("people", "allow_list")
+_LIST_FIELDS = ("people", "allow_list", "hidden_photos")
 
 
 def _bool(v: object) -> bool:
@@ -138,10 +141,17 @@ def _allow(v: object) -> list[str]:
     return out
 
 
+def _hidden(v: object) -> list[str]:
+    if not isinstance(v, (list, tuple)) or not all(isinstance(x, str) and UUID.match(x) for x in v):
+        raise ValueError("must be a list of photo ids, each like 0b7e3c1a-1234-4abc-8def-0123456789ab")
+    out = list(dict.fromkeys(x.lower() for x in v))
+    if len(out) > MAX_HIDDEN:
+        raise ValueError(f"at most {MAX_HIDDEN} hidden photos")
+    return out
 _CHECKS = {
     "album": _album, "people": _people, "people_mode": _mode, "date_from": _day, "date_to": _day,
-    "interval_s": _interval, "on_this_day": _bool, "show_details": _bool, "clock_24h": _bool, "night": _bool,
-    "night_start": _hhmm, "night_end": _hhmm, "allow_list": _allow, "open_mode": _bool,
+    "interval_s": _interval, "on_this_day": _bool, "show_details": _bool, "show_clock": _bool, "clock_24h": _bool, "night": _bool,
+    "night_start": _hhmm, "night_end": _hhmm, "allow_list": _allow, "hidden_photos": _hidden, "open_mode": _bool,
 }
 assert set(_CHECKS) == set(FIELDS)
 
@@ -343,4 +353,21 @@ class SettingsStore:
             if errors:
                 raise SettingsInvalid(errors)
             self._save({**self._stored, **clean}, ["allow_list"])
+            return norm, True
+    def set_hidden(self, photo_id: str, hide: bool) -> tuple[str, bool]:
+        """Hide or unhide one photo under the file lock. Returns (normalized id, changed).
+        Raises ValueError for text that is not a photo id, SettingsInvalid when the list is full."""
+        if not isinstance(photo_id, str) or not UUID.match(photo_id.strip()):
+            raise ValueError("that is not a photo id (it looks like 0b7e3c1a-1234-4abc-8def-0123456789ab).")
+        norm = photo_id.strip().lower()
+        with self._lock, locked(self._lock_path):
+            self._refresh(force=True)
+            current = resolve(self._cfg, self._stored)
+            if (norm in current.hidden_photos) == hide:
+                return norm, False
+            ids = [*current.hidden_photos, norm] if hide else [i for i in current.hidden_photos if i != norm]
+            clean, errors = validate({"hidden_photos": ids})
+            if errors:
+                raise SettingsInvalid(errors)
+            self._save({**self._stored, **clean}, ["hidden_photos"])
             return norm, True

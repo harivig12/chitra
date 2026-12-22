@@ -6,6 +6,8 @@
     docker exec chitra python -m app.cli version
     docker exec chitra python -m app.cli reset-admin-password [--end-sessions]   # a new one-time admin password
     docker exec chitra python -m app.cli allow <ip>   # let one device IP open the frame
+    docker exec chitra python -m app.cli hide <photo-id>    # never show this photo (Immich is not changed)
+    docker exec chitra python -m app.cli unhide <photo-id>  # show it again
     docker exec chitra python -m app.cli settings     # every setting now in force, and where it came from
 
 Nothing here touches your photos. The token is only a login for the frame page.
@@ -66,6 +68,18 @@ def _allow(ip: str) -> int:
     return 0
 
 
+def _hide(photo_id: str, hide: bool) -> int:
+    store = SettingsStore(from_env())
+    try:
+        norm, changed = store.set_hidden(photo_id, hide)
+    except ValueError as exc:  # includes SettingsInvalid
+        print(f"{'Not hidden' if hide else 'Not changed'}: {exc}")
+        return 1
+    if hide:
+        print(f"{norm} is hidden. The frame will not show it. Immich is not changed." if changed else f"{norm} was already hidden.")
+    else:
+        print(f"{norm} is shown again." if changed else f"{norm} was not hidden.")
+    return 0
 def _settings() -> int:
     config = from_env()
     store = SettingsStore(config)
@@ -73,6 +87,9 @@ def _settings() -> int:
     print(f"Settings file {store.path}: {store.status}")
     for name in FIELDS:
         value = getattr(e, name)
+        if name == "hidden_photos":  # a count, not the ids
+            print(f"{name:12} {len(value)!s:30} ({e.sources[name]})")
+            continue
         shown = ", ".join(value) if isinstance(value, tuple) else value
         print(f"{name:12} {shown!s:30} ({e.sources[name]})")
     print(f"admin page   {'on' if config.admin else 'off'} (FRAME_ADMIN)")
@@ -104,6 +121,11 @@ def main(argv: list[str]) -> int:
                 print("Usage: python -m app.cli allow <ip>")
                 return 64
             return _allow(argv[1])
+        if cmd in ("hide", "unhide"):
+            if len(argv) != 2:
+                print(f"Usage: python -m app.cli {cmd} <photo-id>")
+                return 64
+            return _hide(argv[1], cmd == "hide")
         if cmd == "settings":
             return _settings()
         if cmd == "check":

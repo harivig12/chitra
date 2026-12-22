@@ -12,6 +12,7 @@ All Chitra variables keep the `FRAME_` prefix.
 | `FRAME_INTERVAL_S` | Seconds per photo, 5 to 600 | `10` | `30` |
 | `FRAME_ON_THIS_DAY` | Photos from today's date in earlier years first | `true` | `false` |
 | `FRAME_SHOW_DETAILS` | Place and date caption | `true` | `false` |
+| `FRAME_SHOW_CLOCK` | Clock and date on the frame | `true` | `false` |
 | `FRAME_CLOCK_24H` | 24-hour clock | `false` | `true` |
 | `FRAME_NIGHT` | Dim clock only at night | `true` | `false` |
 | `FRAME_NIGHT_START` | Night starts (the device's clock) | `22:00` | `23:30` |

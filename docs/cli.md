@@ -11,6 +11,8 @@ docker exec chitra python -m app.cli <command>
 | `check` | Immich reachable, album found, photos readable |
 | `settings` | Every setting in force and where it came from |
 | `allow <ip>` | Let one device IP open the frame |
+| `hide <photo-id>` | Never show this photo (Immich is not changed) |
+| `unhide <photo-id>` | Show a hidden photo again |
 | `link` | The frame link path with the token |
 | `new-token` | Make a new token. The old link stops working |
 | `reset-admin-password` | A new one-time admin password, shown once |
@@ -46,6 +48,15 @@ admin page   on (FRAME_ADMIN)
 ```text
 192.168.0.50 added to the allowed devices.
 ```
+
+`hide` and `unhide`:
+
+```text
+ef042e5c-29fd-4bce-97f3-de086e8b7881 is hidden. The frame will not show it. Immich is not changed.
+ef042e5c-29fd-4bce-97f3-de086e8b7881 is shown again.
+```
+
+Both are safe to repeat (`... was already hidden.`, `... was not hidden.`). An id that is not a photo id exits with 1. `settings` shows only the number of hidden photos.
 
 `link`:
 

@@ -15,6 +15,7 @@
 | Album not found | The name does not match | Use the exact album name. `docker exec chitra python -m app.cli check` says so. |
 | A `.env` change has no effect | Container not recreated, or a saved value wins | Run `./deploy.sh`. Check the Reset to .env button, because a saved value beats `.env`. |
 | The frame shows only a dim clock | Night hours, by the iPad's own clock | Check the iPad's date and time, or turn Night off. |
+| A photo keeps showing sideways | Its orientation is wrong in Immich | Rotate it in Immich, or hide it in the settings page (**Hidden photos**) or with `hide <photo-id>`. |
 | The iPad shows an old icon | Safari kept the old Home Screen icon | Delete the icon, reload the page in Safari, and add it to the Home Screen again. |
 
 Logs: `./deploy.sh logs` or `docker logs chitra`. Raise detail with `FRAME_LOG_LEVEL=debug`.
